@@ -1,0 +1,43 @@
+{
+  "name": "pixel-pal",
+  "private": true,
+  "version": "1.0.0",
+  "description": "A modern, offline-first pixel art and sprite animation editor",
+  "license": "GPL-2.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "lint": "oxlint --deny-warnings src scripts",
+    "icons": "node scripts/generate-icons.ts"
+  },
+  "dependencies": {
+    "@fontsource/pixelify-sans": "^5.3.1",
+    "fflate": "^0.8.4",
+    "gifenc": "^1.0.3",
+    "gifuct-js": "^2.1.2",
+    "idb": "^8.0.4",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "oxlint": "^1.99.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-build": "^7.4.1",
+    "workbox-window": "^7.4.1"
+  }
+}
