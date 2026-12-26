@@ -1,10 +1,27 @@
 {
   "name": "pixel-pal",
-  "private": true,
   "version": "1.0.0",
   "description": "A modern, offline-first pixel art and sprite animation editor",
+  "keywords": [
+    "pixel-art",
+    "sprite",
+    "sprite-editor",
+    "animation",
+    "piskel",
+    "pwa"
+  ],
+  "homepage": "https://jeremyckahn.github.io/pixel-pal/",
+  "bugs": "https://github.com/jeremyckahn/pixel-pal/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeremyckahn/pixel-pal.git"
+  },
+  "author": "Jeremy Kahn",
   "license": "GPL-2.0-only",
   "type": "module",
+  "files": [
+    "dist"
+  ],
   "engines": {
     "node": ">=22.18"
   },
@@ -14,30 +31,30 @@
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "oxlint --deny-warnings src scripts",
-    "icons": "node scripts/generate-icons.ts"
+    "icons": "node scripts/generate-icons.ts",
+    "preversion": "npm run lint && npm test && npm run build",
+    "prepack": "npm run build"
   },
-  "dependencies": {
+  "devDependencies": {
     "@fontsource/pixelify-sans": "^5.3.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "fflate": "^0.8.4",
     "gifenc": "^1.0.3",
     "gifuct-js": "^2.1.2",
     "idb": "^8.0.4",
     "lucide-react": "^1.96.0",
+    "oxlint": "^1.99.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "zustand": "^5.1.1"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.12",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.4.0",
-    "oxlint": "^1.99.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
     "workbox-build": "^7.4.1",
-    "workbox-window": "^7.4.1"
+    "workbox-window": "^7.4.1",
+    "zustand": "^5.1.1"
   }
 }
