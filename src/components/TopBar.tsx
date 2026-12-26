@@ -2,14 +2,20 @@ import { Check, Download, FlipHorizontal2, Layers, Menu, Redo2, Undo2 } from 'lu
 import { useRef, useState } from 'react'
 import * as doc from '../state/doc.ts'
 import { useDoc } from '../state/doc.ts'
-import { pickFile, saveAsPiskel } from '../state/files.ts'
-import { useSaveStatus } from '../state/projects.ts'
+import { embedded } from '../state/embed.ts'
+import { pickFile, save } from '../state/files.ts'
+import { useSaveStatus } from '../state/saveStatus.ts'
 import { useSettings } from '../state/settings.ts'
 import { openDialog, togglePanel, useUi } from '../state/ui.ts'
 import { Logo } from './Picture.tsx'
 import { installApp, useCanInstall } from './pwa.tsx'
 
-const STATUS = { saved: 'Saved on this device', saving: 'Saving…', failed: 'Not saved' }
+const STATUS = {
+  saved: embedded ? 'Saved' : 'Saved on this device',
+  saving: 'Saving…',
+  unsaved: 'Unsaved changes',
+  failed: 'Not saved',
+}
 
 function MainMenu() {
   const menu = useRef<HTMLDivElement>(null)
@@ -42,10 +48,10 @@ function MainMenu() {
       </button>
       <div ref={menu} id="main-menu" popover="auto" className="menu">
         {item('New sprite…', () => openDialog('new'))}
-        {item('My sprites…', () => openDialog('projects'))}
+        {!embedded && item('My sprites…', () => openDialog('projects'))}
         {item('Open file…', pickFile, 'Ctrl O')}
         <hr />
-        {item('Save as .piskel', saveAsPiskel, 'Ctrl S')}
+        {item(embedded ? 'Save' : 'Save as .piskel', save, 'Ctrl S')}
         {item('Export…', () => openDialog('export'))}
         {item('Resize canvas…', () => openDialog('resize'))}
         <hr />
@@ -54,7 +60,7 @@ function MainMenu() {
         {check('Draw with finger', 'fingerDraws', fingerDraws)}
         <hr />
         {item('Keyboard and gestures', () => openDialog('shortcuts'), '?')}
-        {canInstall && item('Install app', installApp)}
+        {canInstall && !embedded && item('Install app', installApp)}
       </div>
     </>
   )

@@ -54,11 +54,52 @@ npm run icons    # regenerate app icons from the mascot art
 
 ## The npm package
 
-`pixel-pal` on npm is the built app, ready to host. It has no JavaScript API and
-no dependencies. Install it, then copy or serve `node_modules/pixel-pal/dist`:
+`pixel-pal` on npm is the built app, ready to host. It has no dependencies.
+Install it, then copy or serve `node_modules/pixel-pal/dist`:
 
 ```sh
 npm install pixel-pal
+```
+
+## Embedding
+
+To use Pixel Pal as the sprite editor inside another web app, serve `dist` from
+the **same origin** as that app and show `index.html?embed` in an iframe. The
+app then owns the files: Pixel Pal has no "My sprites", autosave, install prompt
+or service worker, and Ctrl S (or **Menu → Save**) sends the sprite to the app.
+`sw.js` and `workbox-*.js` can be left out.
+
+The two pages talk with `postMessage`. Messages from any other window or origin
+are ignored.
+
+| To Pixel Pal      | Fields               | Answer             |
+| ----------------- | -------------------- | ------------------ |
+| `pixel-pal:open`  | `id, name, piskel`   | `pixel-pal:opened` |
+| `pixel-pal:save`  | `id`                 | `pixel-pal:saved`  |
+
+| From Pixel Pal     | Fields                                    | When                                       |
+| ------------------ | ----------------------------------------- | ------------------------------------------ |
+| `pixel-pal:ready`  |                                           | Once, when it can take messages            |
+| `pixel-pal:opened` | `id`                                      | The file is on screen                      |
+| `pixel-pal:saved`  | `id?, piskel, png, width, height, frames` | Asked to save, or the user saved (no `id`) |
+| `pixel-pal:error`  | `id?, message`                            | A request failed; `message` is for people  |
+
+- `piskel` is the text of a `.piskel` file. `name` is used if it has none inside.
+- `png` is a `Uint8Array`: the frames in one row, layers flattened, skipped
+  frames left out. `width` and `height` are the size of one frame.
+- After a failed `open`, saving is refused until another file opens, so one
+  file's art can't end up in another.
+
+```js
+const frame = document.querySelector('iframe') // src="pixel-pal/index.html?embed"
+const send = message => frame.contentWindow.postMessage(message, location.origin)
+
+addEventListener('message', ({ data, origin, source }) => {
+  if (origin !== location.origin || source !== frame.contentWindow) return
+  if (data.type === 'pixel-pal:ready')
+    send({ type: 'pixel-pal:open', id: '1', name: 'hero', piskel: heroFile })
+  if (data.type === 'pixel-pal:saved') store(data.piskel, data.png)
+})
 ```
 
 ## Releasing

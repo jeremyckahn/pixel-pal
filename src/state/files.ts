@@ -1,5 +1,6 @@
 import { zipSync } from 'fflate'
 import { useDoc, dropFloating } from './doc.ts'
+import { embedded, saveToHost } from './embed.ts'
 import { openNew } from './projects.ts'
 import { toast, toastError, useUi } from './ui.ts'
 import type { Pixels } from '../core/raster.ts'
@@ -148,6 +149,8 @@ export function download(files: File[]) {
   }
 }
 
-export function saveAsPiskel() {
+/** What Ctrl S does: hand the file to the page we're embedded in, or download it. */
+export function save() {
+  if (embedded) return saveToHost()
   download(buildExport({ format: 'piskel', scale: 1, columns: 1, loop: true, json: false }))
 }

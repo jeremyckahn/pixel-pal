@@ -1,3 +1,4 @@
+import { embedded } from '../state/embed.ts'
 import { useUi } from '../state/ui.ts'
 import { Dialogs } from './Dialogs.tsx'
 import { Panels } from './Panels.tsx'
@@ -22,7 +23,8 @@ export function App() {
       <Panels />
       <Dialogs />
       <div className="toasts" aria-live="polite">
-        <UpdatePrompt />
+        {/* The page around us handles offline use and updates. */}
+        {!embedded && <UpdatePrompt />}
         {toast && <div key={toast.id} className="toast">{toast.text}</div>}
       </div>
     </div>
