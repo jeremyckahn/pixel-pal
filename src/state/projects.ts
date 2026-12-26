@@ -1,5 +1,4 @@
 import { openDB, type DBSchema } from 'idb'
-import { create } from 'zustand'
 import { fromHex } from '../core/color.ts'
 import { PAL_COLORS, PAL_FRAMES } from '../core/sample.ts'
 import {
@@ -12,6 +11,8 @@ import {
 } from '../core/sprite.ts'
 import { encodePng } from '../io/png.ts'
 import { loadSprite, useDoc } from './doc.ts'
+import { embedded } from './embed.ts'
+import { useSaveStatus } from './saveStatus.ts'
 import { toast } from './ui.ts'
 
 export interface ProjectInfo {
@@ -41,9 +42,6 @@ const db = () =>
       database.createObjectStore('sprites', { keyPath: 'id' })
     },
   }))
-
-export type SaveStatus = 'saved' | 'saving' | 'failed'
-export const useSaveStatus = create<{ status: SaveStatus }>()(() => ({ status: 'saved' }))
 
 /** The sprite as last written (or loaded), to tell whether there is work to do. */
 let saved: Sprite | null = null
@@ -101,6 +99,8 @@ export function flush(): Promise<void> {
 
 /** Load a sprite that is new to this device; `store` it straight away. */
 export async function openNew(sprite: Sprite, store = true) {
+  // The host page keeps the files, so nothing goes in this device's gallery.
+  if (embedded) return loadSprite(sprite)
   await flush()
   loadSprite(sprite)
   // An untouched blank canvas isn't worth a slot in the gallery.

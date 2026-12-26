@@ -1,7 +1,8 @@
 import { useLayoutEffect } from 'react'
 import * as doc from '../state/doc.ts'
 import { useDoc } from '../state/doc.ts'
-import { openFile, pickFile, saveAsPiskel } from '../state/files.ts'
+import { embedded } from '../state/embed.ts'
+import { openFile, pickFile, save } from '../state/files.ts'
 import { MAX_BRUSH, setOption, swapColors, useSettings } from '../state/settings.ts'
 import { openDialog, toastError, useUi } from '../state/ui.ts'
 import { MAX_SIZE } from '../core/sprite.ts'
@@ -16,7 +17,7 @@ export const SHORTCUTS: [keys: string, action: string][] = [
   ['Ctrl Shift Z', 'Redo'],
   ['Ctrl C / X / V', 'Copy, cut, paste'],
   ['Ctrl A', 'Select all'],
-  ['Ctrl S', 'Save as .piskel'],
+  ['Ctrl S', embedded ? 'Save' : 'Save as .piskel'],
   ['Ctrl O', 'Open a file'],
   ['Esc', 'Deselect'],
   ['Delete', 'Erase selection'],
@@ -80,7 +81,7 @@ function onKeyDown(e: KeyboardEvent) {
     else if (key === 'c') run(() => copyToClipboard())
     else if (key === 'x') run(() => copyToClipboard(true))
     else if (key === 'a') run(doc.selectAll)
-    else if (key === 's') run(saveAsPiskel)
+    else if (key === 's') run(save)
     else if (key === 'o') run(pickFile)
     return
   }
