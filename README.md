@@ -52,6 +52,34 @@ npm run icons    # regenerate app icons from the mascot art
 | `src/state`      | Document and undo history, settings, autosave, files  |
 | `src/components` | The interface; `Stage.tsx` handles input and painting |
 
+## The npm package
+
+`pixel-pal` on npm is the built app, ready to host. It has no JavaScript API and
+no dependencies. Install it, then copy or serve `node_modules/pixel-pal/dist`:
+
+```sh
+npm install pixel-pal
+```
+
+## Releasing
+
+Run **Actions → Release New Version → Run workflow** on `main` and choose
+`patch`, `minor` or `major`. The workflow tests and builds, pushes the version
+commit and tag, publishes to npm, and creates a GitHub release with the build
+attached. If publishing fails after the push, fix the cause and run it again;
+that version number is skipped.
+
+npm verifies the workflow through
+[trusted publishing](https://docs.npmjs.com/trusted-publishers), so there is no
+token to store. It needs setting up once:
+
+1. The package has to exist first, so publish the initial version from an
+   up-to-date `main`: `npm ci`, `npm login`, `npm publish`.
+2. On npmjs.com, open the package's **Settings → Trusted publishing**, choose
+   **GitHub Actions**, and enter user `jeremyckahn`, repository `pixel-pal` and
+   workflow `release.yml`. Leave the environment empty, and allow `npm publish`.
+3. Run the workflow within two days, or the unused setup expires.
+
 ## Deployment
 
 The build uses relative URLs, so the same `dist/` works at a domain root or in

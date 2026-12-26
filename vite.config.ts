@@ -6,7 +6,11 @@ export default defineConfig({
   // Relative URLs let one build run at a domain root (Vercel, Netlify,
   // `vite preview`) and in a subfolder (GitHub Pages) alike.
   base: './',
-  build: { target: 'es2023' },
+  build: {
+    target: 'es2023',
+    // The bundle contains other people's code, so ship their notices with it.
+    license: { fileName: 'licenses.md' },
+  },
   plugins: [
     react(),
     VitePWA({

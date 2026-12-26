@@ -1,0 +1,75 @@
+name: Release New Version
+
+on:
+  workflow_dispatch:
+    inputs:
+      releaseType:
+        description: 'Release type'
+        required: true
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    # Releases are always cut from main, whatever branch is picked in the UI.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      # Push the version commit and tag, and create the GitHub release.
+      contents: write
+      # Lets npm verify this run via OIDC for trusted publishing.
+      id-token: write
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v6
+
+      - name: Setup Git user
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing requires npm >= 11.5.1, which is newer than the npm
+      # bundled with Node 22.
+      - name: Upgrade npm
+        run: npm install -g npm@11
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The preversion script lints, tests and builds first, so a broken commit
+      # is never tagged.
+      - name: Tag release
+        env:
+          RELEASE_TYPE: ${{ inputs.releaseType }}
+        run: |
+          npm version "$RELEASE_TYPE"
+          echo "PACKAGE_VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+
+      # Fails, before anything is published, if main has moved on meanwhile.
+      - name: Update repo with tag commit
+        run: git push --atomic --follow-tags origin HEAD:main
+
+      # Authenticates via the trusted publisher configured for this package on
+      # npmjs.com (workflow: release.yml). No NPM_TOKEN secret is needed.
+      - name: Publish to NPM
+        run: npm publish
+
+      - name: Create Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && zip -qr "../pixel-pal-$PACKAGE_VERSION.zip" .)
+          gh release create "v$PACKAGE_VERSION" "pixel-pal-$PACKAGE_VERSION.zip" --verify-tag --generate-notes
