@@ -1,26 +1,42 @@
 import { Check, Download, FlipHorizontal2, Layers, Menu, Redo2, Undo2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import * as doc from '../state/doc.ts'
 import { useDoc } from '../state/doc.ts'
-import { embedded } from '../state/embed.ts'
-import { pickFile, save } from '../state/files.ts'
+import { pickFile } from '../state/files.ts'
+import { keeper } from '../state/keeper.ts'
 import { useSaveStatus } from '../state/saveStatus.ts'
 import { useSettings } from '../state/settings.ts'
 import { openDialog, togglePanel, useUi } from '../state/ui.ts'
 import { Logo } from './Picture.tsx'
-import { installApp, useCanInstall } from './pwa.tsx'
 
 const STATUS = {
-  saved: embedded ? 'Saved' : 'Saved on this device',
   saving: 'Saving…',
   unsaved: 'Unsaved changes',
   failed: 'Not saved',
 }
 
-function MainMenu() {
+export interface MenuProps {
+  /** Offer "My sprites…", where there is a gallery to open. */
+  hasGallery?: boolean
+  /** Offer to install the app. */
+  onInstall?: () => void
+}
+
+const MENU_WIDTH = 264
+const MENU_GAP = 8
+
+function MainMenu({ hasGallery, onInstall }: MenuProps) {
+  const id = useId()
+  const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const { grid, tiled, fingerDraws } = useSettings()
-  const canInstall = useCanInstall()
+  // An open popover is laid out in the window, wherever the editor is in it.
+  const place = () => {
+    const { left, bottom } = button.current!.getBoundingClientRect()
+    const x = Math.max(MENU_GAP, Math.min(left, innerWidth - MENU_WIDTH - MENU_GAP))
+    menu.current!.style.setProperty('--x', `${x}px`)
+    menu.current!.style.setProperty('--y', `${bottom + MENU_GAP}px`)
+  }
   const item = (label: string, action: () => void, hint?: string) => (
     <button
       type="button"
@@ -42,16 +58,16 @@ function MainMenu() {
   )
   return (
     <>
-      <button type="button" className="icon brand" popoverTarget="main-menu" aria-label="Menu">
+      <button ref={button} type="button" className="icon brand" popoverTarget={id} aria-label="Menu">
         <Logo />
         <Menu />
       </button>
-      <div ref={menu} id="main-menu" popover="auto" className="menu">
+      <div ref={menu} id={id} popover="auto" className="menu" onBeforeToggle={place}>
         {item('New sprite…', () => openDialog('new'))}
-        {!embedded && item('My sprites…', () => openDialog('projects'))}
+        {hasGallery && item('My sprites…', () => openDialog('projects'))}
         {item('Open file…', pickFile, 'Ctrl O')}
         <hr />
-        {item(embedded ? 'Save' : 'Save as .piskel', save, 'Ctrl S')}
+        {item(keeper().saveLabel, () => keeper().save(), 'Ctrl S')}
         {item('Export…', () => openDialog('export'))}
         {item('Resize canvas…', () => openDialog('resize'))}
         <hr />
@@ -60,7 +76,7 @@ function MainMenu() {
         {check('Draw with finger', 'fingerDraws', fingerDraws)}
         <hr />
         {item('Keyboard and gestures', () => openDialog('shortcuts'), '?')}
-        {canInstall && !embedded && item('Install app', installApp)}
+        {onInstall && item('Install app', onInstall)}
       </div>
     </>
   )
@@ -85,18 +101,19 @@ function NameField() {
   )
 }
 
-export function TopBar() {
+export function TopBar(props: MenuProps) {
   const canUndo = useDoc(d => d.past.length > 0 || d.floating !== null)
   const canRedo = useDoc(d => d.future.length > 0)
   const panel = useUi(s => s.panel)
   const status = useSaveStatus(s => s.status)
+  const statusText = status === 'saved' ? keeper().savedLabel : STATUS[status]
   return (
     <header className="topbar">
-      <MainMenu />
+      <MainMenu {...props} />
       <div className="title">
         <NameField />
-        <span className="status" data-status={status} role="status" title={STATUS[status]}>
-          {STATUS[status]}
+        <span className="status" data-status={status} role="status" title={statusText}>
+          {statusText}
         </span>
       </div>
       <button type="button" className="icon" aria-label="Undo" title="Undo (Ctrl Z)" disabled={!canUndo} onClick={doc.undo}>

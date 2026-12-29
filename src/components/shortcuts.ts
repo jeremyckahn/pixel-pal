@@ -1,8 +1,8 @@
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, type RefObject } from 'react'
 import * as doc from '../state/doc.ts'
 import { useDoc } from '../state/doc.ts'
-import { embedded } from '../state/embed.ts'
-import { openFile, pickFile, save } from '../state/files.ts'
+import { openFile, pickFile } from '../state/files.ts'
+import { keeper } from '../state/keeper.ts'
 import { MAX_BRUSH, setOption, swapColors, useSettings } from '../state/settings.ts'
 import { openDialog, toastError, useUi } from '../state/ui.ts'
 import { MAX_SIZE } from '../core/sprite.ts'
@@ -12,12 +12,12 @@ import { stage, stageKeys } from './Stage.tsx'
 import { selectTool } from './ToolBar.tsx'
 import { TOOLS } from './tools.ts'
 
-export const SHORTCUTS: [keys: string, action: string][] = [
+export const shortcuts = (): [keys: string, action: string][] => [
   ['Ctrl Z', 'Undo'],
   ['Ctrl Shift Z', 'Redo'],
   ['Ctrl C / X / V', 'Copy, cut, paste'],
   ['Ctrl A', 'Select all'],
-  ['Ctrl S', embedded ? 'Save' : 'Save as .piskel'],
+  ['Ctrl S', keeper().saveLabel],
   ['Ctrl O', 'Open a file'],
   ['Esc', 'Deselect'],
   ['Delete', 'Erase selection'],
@@ -68,11 +68,22 @@ const isTyping = (target: EventTarget | null) =>
   target.matches('input:not([type=range], [type=checkbox], [type=radio]), textarea, select')
 
 function onKeyDown(e: KeyboardEvent) {
-  if (isTyping(e.target) || useUi.getState().dialog || useUi.getState().pendingImage) return
+  if (useUi.getState().dialog || useUi.getState().pendingImage) return
   const key = e.key.toLowerCase()
   const run = (action: () => void) => {
     e.preventDefault()
+    // The app around us may use the same keys, for an undo of its own say.
+    e.stopPropagation()
     action()
+  }
+  if (isTyping(e.target)) {
+    // Saving includes what was just typed, which fields apply when left.
+    if ((e.ctrlKey || e.metaKey) && key === 's')
+      run(() => {
+        ;(e.target as HTMLElement).blur()
+        keeper().save()
+      })
+    return
   }
 
   if (e.ctrlKey || e.metaKey) {
@@ -81,7 +92,7 @@ function onKeyDown(e: KeyboardEvent) {
     else if (key === 'c') run(() => copyToClipboard())
     else if (key === 'x') run(() => copyToClipboard(true))
     else if (key === 'a') run(doc.selectAll)
-    else if (key === 's') run(save)
+    else if (key === 's') run(() => keeper().save())
     else if (key === 'o') run(pickFile)
     return
   }
@@ -127,39 +138,71 @@ function onKeyDown(e: KeyboardEvent) {
   else if (tool && !e.shiftKey) run(() => selectTool(tool.id))
 }
 
-export function useShortcuts() {
+/**
+ * Keyboard, paste and drop for the editor in `root`. Pixel Pal reacts to keys
+ * while it has the keyboard: from a press or focus inside it until one outside.
+ * With `ownsPage` it always does.
+ */
+export function useShortcuts(root: RefObject<HTMLElement | null>, ownsPage: boolean) {
   // Before first paint, so not even an early key press is missed.
   useLayoutEffect(() => {
+    const el = root.current!
+    const inside = (e: Event) => e.target instanceof Node && el.contains(e.target)
+    let active = ownsPage || el.contains(document.activeElement)
+    const track = (e: Event) => {
+      active = ownsPage || inside(e)
+    }
+    // Focus falls back to the body when, say, the button that had it is disabled.
+    const isOurs = (e: Event) => active && (ownsPage || inside(e) || e.target === document.body)
+
     const release = () => {
       stageKeys.space = false
       stage.redraw()
     }
+    const onKey = (e: KeyboardEvent) => {
+      // The browser closes an open menu with Escape, unless we take the key.
+      if (e.key === 'Escape' && el.querySelector(':popover-open')) return
+      if (isOurs(e)) onKeyDown(e)
+    }
     const onKeyUp = (e: KeyboardEvent) => e.key === ' ' && release()
     const onPaste = (e: ClipboardEvent) => {
-      if (isTyping(e.target) || useUi.getState().dialog) return
+      if (!isOurs(e) || isTyping(e.target) || useUi.getState().dialog) return
       e.preventDefault()
+      e.stopPropagation()
       pasteFrom(e.clipboardData).catch(toastError)
     }
-    const onDragOver = (e: DragEvent) => e.dataTransfer?.types.includes('Files') && e.preventDefault()
+    const onDragOver = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files')) return
+      e.preventDefault()
+      e.stopPropagation()
+    }
     const onDrop = (e: DragEvent) => {
       const file = e.dataTransfer?.files[0]
       if (!file) return
       e.preventDefault()
+      e.stopPropagation()
       void openFile(file)
     }
-    window.addEventListener('keydown', onKeyDown)
+    // Capturing, to come before the shortcuts of an app around us.
+    const capture = { capture: true }
+    window.addEventListener('pointerdown', track, capture)
+    window.addEventListener('focusin', track, capture)
+    window.addEventListener('keydown', onKey, capture)
+    window.addEventListener('paste', onPaste, capture)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', release)
-    window.addEventListener('paste', onPaste)
-    window.addEventListener('dragover', onDragOver)
-    window.addEventListener('drop', onDrop)
+    el.addEventListener('dragover', onDragOver)
+    el.addEventListener('drop', onDrop)
     return () => {
-      window.removeEventListener('keydown', onKeyDown)
+      release()
+      window.removeEventListener('pointerdown', track, capture)
+      window.removeEventListener('focusin', track, capture)
+      window.removeEventListener('keydown', onKey, capture)
+      window.removeEventListener('paste', onPaste, capture)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', release)
-      window.removeEventListener('paste', onPaste)
-      window.removeEventListener('dragover', onDragOver)
-      window.removeEventListener('drop', onDrop)
+      el.removeEventListener('dragover', onDragOver)
+      el.removeEventListener('drop', onDrop)
     }
-  }, [])
+  }, [root, ownsPage])
 }

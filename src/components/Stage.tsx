@@ -181,8 +181,8 @@ class StageController {
 
   private onDown = (e: PointerEvent) => {
     e.preventDefault()
-    // Leave any text field so shortcuts work again.
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    // Leave any text field, and bring the keyboard here from an app around us.
+    this.canvas.closest<HTMLElement>('.pixel-pal')?.focus({ preventScroll: true })
     this.canvas.setPointerCapture(e.pointerId)
     const at = this.local(e)
     this.pointers.set(e.pointerId, at)

@@ -40,7 +40,7 @@ npm install
 npm run dev      # start the dev server
 npm test         # unit tests
 npm run lint
-npm run build    # type-check and build to dist/
+npm run build    # type-check, build the app to dist/ and the component to lib/
 npm run preview  # serve the build, service worker included
 npm run icons    # regenerate app icons from the mascot art
 ```
@@ -52,22 +52,78 @@ npm run icons    # regenerate app icons from the mascot art
 | `src/state`      | Document and undo history, settings, autosave, files  |
 | `src/components` | The interface; `Stage.tsx` handles input and painting |
 
+`src/main.tsx` starts the app and `src/index.tsx` is the npm package's component.
+Both show `Editor.tsx`; what only the app has is in `App.tsx`.
+
 ## The npm package
 
-`pixel-pal` on npm is the built app, ready to host. It has no dependencies.
-Install it, then copy or serve `node_modules/pixel-pal/dist`:
+`pixel-pal` on npm holds the editor in two forms:
+
+- `lib`: a React component, to make Pixel Pal part of another app.
+- `dist`: the built app, ready to host. Copy or serve `node_modules/pixel-pal/dist`.
 
 ```sh
 npm install pixel-pal
 ```
 
-## Embedding
+There are no dependencies. The component needs the app's own React 19.
 
-To use Pixel Pal as the sprite editor inside another web app, serve `dist` from
-the **same origin** as that app and show `index.html?embed` in an iframe. The
-app then owns the files: Pixel Pal has no "My sprites", autosave, install prompt
-or service worker, and Ctrl S (or **Menu → Save**) sends the sprite to the app.
-`sw.js` and `workbox-*.js` can be left out.
+## The React component
+
+The app owns the files: Pixel Pal has no "My sprites", autosave, install prompt
+or service worker here, and Ctrl S (or **Menu → Save**) calls `onSave`.
+
+```jsx
+import { PixelPal, pixelPal } from 'pixel-pal'
+import 'pixel-pal/styles.css'
+
+await pixelPal.open({ name: 'hero', piskel: heroFile })
+
+<div style={{ height: 600 }}>
+  <PixelPal onSave={({ piskel, png }) => store(piskel, png)} />
+</div>
+<button onClick={() => pixelPal.save()}>Save</button>
+```
+
+`<PixelPal>` fills its parent, which needs a height, and switches between its
+desktop and phone layouts by that size. It takes `className` and `style` too.
+There can be one on a page at a time.
+
+`pixelPal` controls it. The drawing lives there, so it survives, undo history
+included, while the component is off the page.
+
+| Method                | What it does                                                             |
+| --------------------- | ------------------------------------------------------------------------ |
+| `open(file)`          | Shows `{ name, piskel }`, or `{ name, image }` with the bytes of a PNG    |
+| `save()`              | Calls `onSave`, as the user's own save does, and resolves to the sprite  |
+| `close()`             | Puts the file away, along with unsaved changes                           |
+| `hasUnsavedChanges()` | Whether the drawing differs from what was last opened or saved           |
+| `subscribe(listener)` | Calls `listener` when that may have changed; returns a function to stop  |
+
+- A saved sprite is `{ piskel, png, width, height, frames }`. `piskel` is the
+  text of a `.piskel` file. `png` is a `Uint8Array`: the frames in one row,
+  layers flattened, skipped frames left out. `width` and `height` are the size
+  of one frame.
+- `open` and `save` reject with a message for people. If `onSave` throws or
+  rejects, the sprite stays unsaved.
+- After a failed `open`, saving is refused until another file opens, so one
+  file's art can't end up in another.
+- Pixel Pal takes key presses from a press or focus inside it until one outside,
+  and hides the ones it uses from the app's own shortcuts.
+- The bundled code's license notices are in `pixel-pal/licenses.md`.
+
+### Matching the app's look
+
+Set these CSS properties on any element around the editor: `--pixel-pal-bg`,
+`-stage` (behind the canvas), `-surface`, `-raised`, `-hover`, `-line`, `-text`,
+`-muted`, `-accent`, `-on-accent`, `-danger`, `-font` and `-heading-font`. The
+editor is designed for dark colors.
+
+## Embedding without React
+
+Serve `dist` from the **same origin** as the app and show `index.html?embed` in
+an iframe. As above, the app owns the files. `sw.js` and `workbox-*.js` can be
+left out.
 
 The two pages talk with `postMessage`. Messages from any other window or origin
 are ignored.
@@ -83,12 +139,6 @@ are ignored.
 | `pixel-pal:opened` | `id`                                      | The file is on screen                      |
 | `pixel-pal:saved`  | `id?, piskel, png, width, height, frames` | Asked to save, or the user saved (no `id`) |
 | `pixel-pal:error`  | `id?, message`                            | A request failed; `message` is for people  |
-
-- `piskel` is the text of a `.piskel` file. `name` is used if it has none inside.
-- `png` is a `Uint8Array`: the frames in one row, layers flattened, skipped
-  frames left out. `width` and `height` are the size of one frame.
-- After a failed `open`, saving is refused until another file opens, so one
-  file's art can't end up in another.
 
 ```js
 const frame = document.querySelector('iframe') // src="pixel-pal/index.html?embed"

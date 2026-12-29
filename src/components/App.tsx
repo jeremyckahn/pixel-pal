@@ -1,32 +1,17 @@
-import { embedded } from '../state/embed.ts'
-import { useUi } from '../state/ui.ts'
-import { Dialogs } from './Dialogs.tsx'
-import { Panels } from './Panels.tsx'
-import { UpdatePrompt, useLaunchedFiles } from './pwa.tsx'
-import { useShortcuts } from './shortcuts.ts'
-import { Stage } from './Stage.tsx'
-import { Timeline } from './Timeline.tsx'
-import { OptionsBar, ToolBar } from './ToolBar.tsx'
-import { TopBar } from './TopBar.tsx'
+import { Editor } from './Editor.tsx'
+import { Gallery } from './Gallery.tsx'
+import { installApp, UpdatePrompt, useCanInstall, useLaunchedFiles } from './pwa.tsx'
 
+/** Pixel Pal as an app of its own, which keeps its files on this device. */
 export function App() {
-  useShortcuts()
   useLaunchedFiles()
-  const toast = useUi(s => s.toast)
+  const canInstall = useCanInstall()
   return (
-    <div className="app">
-      <TopBar />
-      <ToolBar />
-      <OptionsBar />
-      <Stage />
-      <Timeline />
-      <Panels />
-      <Dialogs />
-      <div className="toasts" aria-live="polite">
-        {/* The page around us handles offline use and updates. */}
-        {!embedded && <UpdatePrompt />}
-        {toast && <div key={toast.id} className="toast">{toast.text}</div>}
-      </div>
-    </div>
+    <Editor
+      ownsPage
+      gallery={<Gallery />}
+      onInstall={canInstall ? installApp : undefined}
+      notices={<UpdatePrompt />}
+    />
   )
 }
