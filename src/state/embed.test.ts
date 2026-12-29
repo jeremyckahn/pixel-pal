@@ -5,6 +5,7 @@ import { parsePiskel, serializePiskel } from '../io/piskel.ts'
 import { decodePng } from '../io/png.ts'
 import { commitCel, toggleFrameHidden, undo } from './doc.ts'
 import { handleHostMessage } from './embed.ts'
+import { startSession } from './session.ts'
 import { useSaveStatus } from './saveStatus.ts'
 
 const RED = pack(255, 0, 0, 255)
@@ -19,6 +20,8 @@ const save = async () => {
   if (answer?.type !== 'pixel-pal:saved') throw new Error(JSON.stringify(answer))
   return answer
 }
+
+startSession()
 
 describe('embedding', () => {
   beforeEach(async () => {

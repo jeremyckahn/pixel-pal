@@ -11,7 +11,8 @@ import {
 } from '../core/sprite.ts'
 import { encodePng } from '../io/png.ts'
 import { loadSprite, useDoc } from './doc.ts'
-import { embedded } from './embed.ts'
+import { downloadPiskel } from './files.ts'
+import { setKeeper } from './keeper.ts'
 import { useSaveStatus } from './saveStatus.ts'
 import { toast } from './ui.ts'
 
@@ -99,8 +100,6 @@ export function flush(): Promise<void> {
 
 /** Load a sprite that is new to this device; `store` it straight away. */
 export async function openNew(sprite: Sprite, store = true) {
-  // The host page keeps the files, so nothing goes in this device's gallery.
-  if (embedded) return loadSprite(sprite)
   await flush()
   loadSprite(sprite)
   // An untouched blank canvas isn't worth a slot in the gallery.
@@ -151,6 +150,12 @@ export function exampleSprite(): Sprite {
 
 /** Reopen the last project and start autosaving. */
 export async function startProjects() {
+  setKeeper({
+    saveLabel: 'Save as .piskel',
+    savedLabel: 'Saved on this device',
+    save: downloadPiskel,
+    openNew,
+  })
   saved = useDoc.getState().sprite
   try {
     const last = localStorage.getItem(LAST_KEY)

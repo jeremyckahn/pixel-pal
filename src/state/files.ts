@@ -1,7 +1,6 @@
 import { zipSync } from 'fflate'
 import { useDoc, dropFloating } from './doc.ts'
-import { embedded, saveToHost } from './embed.ts'
-import { openNew } from './projects.ts'
+import { keeper } from './keeper.ts'
 import { toast, toastError, useUi } from './ui.ts'
 import type { Pixels } from '../core/raster.ts'
 import { compositeFrame, MAX_SIZE, playableFrames, spriteFromCels } from '../core/sprite.ts'
@@ -29,12 +28,12 @@ const baseName = (file: File) => file.name.replace(/\.[^.]+$/, '') || 'Untitled'
 export async function openFile(file: File) {
   try {
     if (/\.piskel$/i.test(file.name)) {
-      await openNew(await parsePiskel(await file.text(), baseName(file)))
+      await keeper().openNew(await parsePiskel(await file.text(), baseName(file)))
     } else if (file.type === 'image/gif') {
       const gif = decodeGif(await file.arrayBuffer())
       if (gif.width > MAX_SIZE || gif.height > MAX_SIZE)
         throw new Error(`Sprites can be at most ${MAX_SIZE} × ${MAX_SIZE} pixels.`)
-      await openNew(spriteFromCels(baseName(file), gif.width, gif.height, gif.frames, gif.fps))
+      await keeper().openNew(spriteFromCels(baseName(file), gif.width, gif.height, gif.frames, gif.fps))
     } else if (file.type.startsWith('image/')) {
       useUi.setState({ pendingImage: file, dialog: null, panel: null })
       return
@@ -149,8 +148,5 @@ export function download(files: File[]) {
   }
 }
 
-/** What Ctrl S does: hand the file to the page we're embedded in, or download it. */
-export function save() {
-  if (embedded) return saveToHost()
+export const downloadPiskel = () =>
   download(buildExport({ format: 'piskel', scale: 1, columns: 1, loop: true, json: false }))
-}

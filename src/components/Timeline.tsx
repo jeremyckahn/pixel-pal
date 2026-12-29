@@ -13,12 +13,18 @@ export function Timeline() {
   const onionSkin = useSettings(s => s.onionSkin)
   const previewOpen = useUi(s => s.panel === 'preview')
   const current = useRef<HTMLButtonElement>(null)
+  const frames = useRef<HTMLDivElement>(null)
   const [dragged, setDragged] = useState<number | null>(null)
   const count = sprite.frameIds.length
   const hidden = isFrameHidden(sprite, frame)
 
   useEffect(() => {
-    current.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    // Not scrollIntoView, which would also scroll a page around us.
+    const strip = frames.current!
+    const view = strip.getBoundingClientRect()
+    const box = current.current!.getBoundingClientRect()
+    if (box.left < view.left) strip.scrollLeft -= view.left - box.left
+    else if (box.right > view.right) strip.scrollLeft += box.right - view.right
   }, [frame, count])
 
   return (
@@ -67,7 +73,7 @@ export function Timeline() {
         </button>
       </div>
       <div className="strip">
-        <div className="frames">
+        <div ref={frames} className="frames">
           {sprite.frameIds.map((id, i) => (
             <button
               key={id}

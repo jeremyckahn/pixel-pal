@@ -1,28 +1,20 @@
-import { Copy, Share2, Trash2, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Share2, X } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createSprite, MAX_SIZE, playableFrames, spriteFromCels } from '../core/sprite.ts'
 import { scale } from '../core/transform.ts'
 import { decodeImage } from '../io/image.ts'
 import type { Image } from '../io/png.ts'
 import { sliceSheet } from '../io/sheet.ts'
 import { resize, useDoc } from '../state/doc.ts'
-import { buildExport, download, pickFile, type ExportFormat, type ExportOptions } from '../state/files.ts'
-import {
-  deleteProject,
-  duplicateProject,
-  exampleSprite,
-  listProjects,
-  openNew,
-  openProject,
-  type ProjectInfo,
-} from '../state/projects.ts'
-import { openDialog, toastError, useUi } from '../state/ui.ts'
-import { SHORTCUTS } from './shortcuts.ts'
+import { buildExport, download, type ExportFormat, type ExportOptions } from '../state/files.ts'
+import { keeper } from '../state/keeper.ts'
+import { toastError, useUi } from '../state/ui.ts'
+import { shortcuts } from './shortcuts.ts'
 import { TOOLS } from './tools.ts'
 
-const close = () => useUi.setState({ dialog: null, pendingImage: null })
+export const close = () => useUi.setState({ dialog: null, pendingImage: null })
 
-function Dialog({ title, children, wide }: { title: string; children: ReactNode; wide?: boolean }) {
+export function Dialog({ title, children, wide }: { title: string; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current!
@@ -81,7 +73,7 @@ function NewDialog() {
   const [height, setHeight] = useState(32)
   return (
     <Dialog title="New sprite">
-      <form onSubmit={submit(() => openNew(createSprite(name.trim() || 'Untitled', width, height), name.trim() !== ''))}>
+      <form onSubmit={submit(() => keeper().openNew(createSprite(name.trim() || 'Untitled', width, height), name.trim() !== ''))}>
         <label className="field">
           Name
           <input value={name} placeholder="Untitled" onChange={e => setName(e.target.value)} />
@@ -112,63 +104,6 @@ function NewDialog() {
   )
 }
 
-function Thumbnail({ blob }: { blob: Blob }) {
-  const [url, setUrl] = useState<string>()
-  useEffect(() => {
-    const next = URL.createObjectURL(blob)
-    setUrl(next)
-    return () => URL.revokeObjectURL(next)
-  }, [blob])
-  return url ? <img src={url} alt="" /> : null
-}
-
-function ProjectsDialog() {
-  const [projects, setProjects] = useState<ProjectInfo[] | null>(null)
-  const [confirming, setConfirming] = useState<string | null>(null)
-  const refresh = () => listProjects().then(setProjects).catch(toastError)
-  useEffect(() => void refresh(), [])
-  const open = (action: () => Promise<void>) => () => void action().then(close).catch(toastError)
-  return (
-    <Dialog title="My sprites" wide>
-      <div className="row wrap">
-        <button type="button" className="button primary" onClick={() => openDialog('new')}>New sprite</button>
-        <button type="button" className="button" onClick={pickFile}>Open file…</button>
-        <button type="button" className="button" onClick={open(() => openNew(exampleSprite()))}>Open the example</button>
-      </div>
-      {projects?.length === 0 && (
-        <p className="hint">Nothing here yet. Sprites save to this device as you draw.</p>
-      )}
-      <ul className="gallery">
-        {projects?.map(p => (
-          <li key={p.id}>
-            <button type="button" className="project" onClick={open(() => openProject(p.id))}>
-              <Thumbnail blob={p.thumbnail} />
-              <strong>{p.name}</strong>
-              <span className="hint">
-                {p.width} × {p.height}, {p.frames} {p.frames === 1 ? 'frame' : 'frames'}
-              </span>
-            </button>
-            <div className="row">
-              <button type="button" className="icon" aria-label={`Duplicate ${p.name}`} onClick={() => void duplicateProject(p.id).then(refresh).catch(toastError)}>
-                <Copy />
-              </button>
-              {confirming === p.id ? (
-                <button type="button" className="chip danger" onBlur={() => setConfirming(null)} autoFocus onClick={() => void deleteProject(p.id).then(refresh).catch(toastError)}>
-                  Delete forever
-                </button>
-              ) : (
-                <button type="button" className="icon" aria-label={`Delete ${p.name}`} onClick={() => setConfirming(p.id)}>
-                  <Trash2 />
-                </button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </Dialog>
-  )
-}
-
 const FORMATS: { id: ExportFormat; name: string; about: string }[] = [
   { id: 'gif', name: 'GIF', about: 'Animated, ready to post' },
   { id: 'sheet', name: 'Sprite sheet', about: 'All frames in one PNG' },
@@ -191,6 +126,7 @@ function ExportDialog() {
     json: false,
   })
   const [busy, setBusy] = useState(false)
+  const group = useId()
   const set = (patch: Partial<ExportOptions>) => setOptions(o => ({ ...o, ...patch }))
   const { format } = options
   const isImage = format !== 'piskel'
@@ -225,7 +161,7 @@ function ExportDialog() {
         <legend className="sr-only">Format</legend>
         {FORMATS.map(f => (
           <label key={f.id}>
-            <input type="radio" name="format" checked={format === f.id} onChange={() => set({ format: f.id })} />
+            <input type="radio" name={group} checked={format === f.id} onChange={() => set({ format: f.id })} />
             <strong>{f.name}</strong>
             <span className="hint">{f.about}</span>
           </label>
@@ -281,6 +217,7 @@ function ResizeDialog() {
   const [height, setHeight] = useState(h)
   const [locked, setLocked] = useState(w === h)
   const [stretch, setStretch] = useState(false)
+  const anchorLabel = useId()
   const [anchor, setAnchor] = useState<[number, number]>([0.5, 0.5])
   const fit = (n: number) => Math.max(1, Math.min(MAX_SIZE, Math.round(n)))
   return (
@@ -314,8 +251,8 @@ function ResizeDialog() {
         </label>
         {!stretch && (
           <div className="row">
-            <span id="anchor-label">Artwork position</span>
-            <div className="anchor" role="group" aria-labelledby="anchor-label">
+            <span id={anchorLabel}>Artwork position</span>
+            <div className="anchor" role="group" aria-labelledby={anchorLabel}>
               {[0, 0.5, 1].flatMap((y, r) =>
                 [0, 0.5, 1].map((x, c) => (
                   <button
@@ -362,11 +299,11 @@ function ImageDialog({ file }: { file: File }) {
 
   const open = () => {
     const name = file.name.replace(/\.[^.]+$/, '')
-    if (sliced) return openNew(spriteFromCels(name, width, height, sliceSheet(image, width, height)))
+    if (sliced) return keeper().openNew(spriteFromCels(name, width, height, sliceSheet(image, width, height)))
     const w = Math.max(1, Math.round(image.width * shrink))
     const h = Math.max(1, Math.round(image.height * shrink))
     const pixels = shrink < 1 ? scale(image.pixels, image.width, image.height, w, h) : image.pixels
-    return openNew(spriteFromCels(name, w, h, [pixels]))
+    return keeper().openNew(spriteFromCels(name, w, h, [pixels]))
   }
   return (
     <Dialog title="Open image">
@@ -417,16 +354,16 @@ function ShortcutsDialog() {
       <h3>Tools</h3>
       {list(TOOLS.map(t => [t.key, t.name]))}
       <h3>Everything else</h3>
-      {list(SHORTCUTS)}
+      {list(shortcuts())}
     </Dialog>
   )
 }
 
-export function Dialogs() {
+export function Dialogs({ gallery }: { gallery?: ReactNode }) {
   const { dialog, pendingImage } = useUi()
   if (pendingImage) return <ImageDialog key={pendingImage.name} file={pendingImage} />
   if (dialog === 'new') return <NewDialog />
-  if (dialog === 'projects') return <ProjectsDialog />
+  if (dialog === 'projects') return gallery
   if (dialog === 'export') return <ExportDialog />
   if (dialog === 'resize') return <ResizeDialog />
   if (dialog === 'shortcuts') return <ShortcutsDialog />

@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { fontLicense } from './scripts/font-license.ts'
 
 export default defineConfig({
   // Relative URLs let one build run at a domain root (Vercel, Netlify,
@@ -13,6 +14,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    fontLicense(),
     VitePWA({
       // Ask before updating: a surprise reload would lose undo history.
       registerType: 'prompt',

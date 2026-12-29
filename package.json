@@ -8,6 +8,7 @@
     "sprite-editor",
     "animation",
     "piskel",
+    "react-component",
     "pwa"
   ],
   "homepage": "https://jeremyckahn.github.io/pixel-pal/",
@@ -20,14 +21,42 @@
   "license": "GPL-2.0-only",
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "lib/*.*"
   ],
+  "sideEffects": [
+    "**/*.css",
+    "./lib/index.js"
+  ],
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./styles.css": "./lib/styles.css",
+    "./licenses.md": "./lib/licenses.md",
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
   "engines": {
     "node": ">=22.18"
   },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && npm run build:lib",
+    "build:lib": "vite build --config vite.lib.config.ts && tsc -p tsconfig.lib.json",
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "oxlint --deny-warnings src scripts",
